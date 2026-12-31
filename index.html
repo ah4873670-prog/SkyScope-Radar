@@ -21,7 +21,71 @@ footer{padding:15px;color:#38d9ff}
 const map=L.map('map').setView([25,45],3);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
 attribution:'© OpenStreetMap'
-}).addTo(map);
+}).
+const aircraftMarkers = L.layerGroup().addTo(map);
+
+const AIRCRAFT_API = "YOUR_ACTUAL_CLOUDFLARE_URL/aircraft";
+
+async function updateAircraft() {
+  try {
+    const response = await fetch(AIRCRAFT_API);
+    if (!response.ok) throw new Error("API unavailable");
+
+    const data = await response.json();
+    if (!Array.isArray(data.states)) return;
+
+    const active = new Set();
+
+    data.states.forEach(plane => {
+      const callsign = (plane[1] || plane[0] || "Unknown").trim();
+      const longitude = plane[5];
+      const latitude = plane[6];
+
+      if (longitude == null || latitude == null) return;
+
+      active.add(plane[0]);
+
+      let marker = aircraftMarkers.getLayers().find(
+        m => m.options.aircraftId === plane[0]
+      );
+
+      if (!marker) {
+        marker = L.marker([latitude, longitude], {
+          icon: L.divIcon({
+            className: "plane-icon",
+            html: '<span style="font-size:24px">✈️</span>',
+            iconSize: [30, 30],
+            iconAnchor: [15, 15]
+          }),
+          aircraftId: plane[0]
+        });
+
+        marker.addTo(aircraftMarkers);
+      } else {
+        marker.setLatLng([latitude, longitude]);
+      }
+
+      marker.bindTooltip(
+        callsign.replace(/[&<>"']/g, "")
+      );
+    });
+
+    aircraftMarkers.eachLayer(marker => {
+      if (!active.has(marker.options.aircraftId)) {
+        aircraftMarkers.removeLayer(marker);
+      }
+    });
+
+    console.log("Aircraft displayed:", active.size);
+
+  } catch (error) {
+    console.error("Aircraft update failed:", error);
+  }
+}
+
+updateAircraft();
+setInterval(updateAircraft, 30000);
+addTo(map);
 </script>
   <script>
 const AIRCRAFT_API =
