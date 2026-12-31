@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyScope-Radar</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body{margin:0;background:#07111f;color:white;font-family:Arial}
+header{padding:18px;background:#0c1b2d;font-size:23px;font-weight:bold}
+header span{color:#38d9ff}
+#map{height:75vh;width:100%}
+footer{padding:15px;color:#38d9ff}
+</style>
+</head>
+<body>
+<header>✈ SKY<span>SCOPE</span>-RADAR</header>
+<div id="map"></div>
+<footer>GLOBAL AIRSPACE | LIVE FEED NOT CONNECTED YET</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([25,45],3);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+attribution:'© OpenStreetMap'
+}).addTo(map);
+</script>
+</body>
+</html>
