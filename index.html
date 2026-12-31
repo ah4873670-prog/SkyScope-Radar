@@ -23,5 +23,27 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
 attribution:'© OpenStreetMap'
 }).addTo(map);
 </script>
+  <script>
+const AIRCRAFT_API =
+  "https://YOUR-WORKER-URL.workers.dev/aircraft";
+
+async function loadAircraft() {
+  try {
+    const response = await fetch(AIRCRAFT_API);
+    const data = await response.json();
+
+    console.log("SkyScope-Radar aircraft:", data);
+
+    if (data.states) {
+      console.log("Aircraft detected:", data.states.length);
+    }
+  } catch (error) {
+    console.error("Aircraft connection failed:", error);
+  }
+}
+
+loadAircraft();
+setInterval(loadAircraft, 15000);
+        </script>
 </body>
 </html>
