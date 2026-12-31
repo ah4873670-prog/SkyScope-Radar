@@ -1,117 +1,202 @@
+
 <!DOCTYPE html>
 <html>
 <head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+
 <title>SkyScope-Radar</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>#map {
-  width: 100%;
-  height: 80vh;
-  min-height: 450px;
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+* {
+  box-sizing: border-box;
 }
-body{margin:0;background:#07111f;color:white;font-family:Arial}
-header{padding:18px;background:#0c1b2d;font-size:23px;font-weight:bold}
-header span{color:#38d9ff}
-#map{height:75vh;width:100%}
-footer{padding:15px;color:#38d9ff}
+
+body {
+  margin: 0;
+  background: #07111f;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  background: #0c1b2d;
+  padding: 18px;
+  font-size: 23px;
+  font-weight: bold;
+  text-align: center;
+}
+
+header span {
+  color: #38d9ff;
+}
+
+#status {
+  background: #10243a;
+  padding: 12px;
+  text-align: center;
+  color: #38d9ff;
+  font-size: 13px;
+}
+
+#map {
+  height: 75vh;
+  min-height: 400px;
+  width: 100%;
+  background: #101d2c;
+}
+
+footer {
+  padding: 15px;
+  text-align: center;
+  color: #38d9ff;
+  font-size: 12px;
+}
+
+.plane-icon {
+  background: transparent;
+  border: none;
+}
 </style>
 </head>
+
 <body>
-<header>✈ SKY<span>SCOPE</span>-RADAR</header>
+
+<header>
+✈ SKY<span>SCOPE</span>-RADAR
+</header>
+
+<div id="status">
+CONNECTING TO AIRSPACE...
+</div>
+
 <div id="map"></div>
-<footer>GLOBAL AIRSPACE | LIVE FEED NOT CONNECTED YET</footer>
+
+<footer>
+GLOBAL AIRSPACE | LIVE AIRCRAFT TRACKING
+</footer>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script>
-const map=L.map('map').setView([25,45],3);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-attribution:'© OpenStreetMap'
-}).
-const aircraftMarkers = L.layerGroup().addTo(map);
 
-const AIRCRAFT_API = "YOUR_ACTUAL_CLOUDFLARE_URL/aircraft";
+// MAP
+const map = L.map("map").setView([25,45],3);
 
-async function updateAircraft() {
-  try {
-    const response = await fetch(AIRCRAFT_API);
-    if (!response.ok) throw new Error("API unavailable");
-
-    const data = await response.json();
-    if (!Array.isArray(data.states)) return;
-
-    const active = new Set();
-
-    data.states.forEach(plane => {
-      const callsign = (plane[1] || plane[0] || "Unknown").trim();
-      const longitude = plane[5];
-      const latitude = plane[6];
-
-      if (longitude == null || latitude == null) return;
-
-      active.add(plane[0]);
-
-      let marker = aircraftMarkers.getLayers().find(
-        m => m.options.aircraftId === plane[0]
-      );
-
-      if (!marker) {
-        marker = L.marker([latitude, longitude], {
-          icon: L.divIcon({
-            className: "plane-icon",
-            html: '<span style="font-size:24px">✈️</span>',
-            iconSize: [30, 30],
-            iconAnchor: [15, 15]
-          }),
-          aircraftId: plane[0]
-        });
-
-        marker.addTo(aircraftMarkers);
-      } else {
-        marker.setLatLng([latitude, longitude]);
-      }
-
-      marker.bindTooltip(
-        callsign.replace(/[&<>"']/g, "")
-      );
-    });
-
-    aircraftMarkers.eachLayer(marker => {
-      if (!active.has(marker.options.aircraftId)) {
-        aircraftMarkers.removeLayer(marker);
-      }
-    });
-
-    console.log("Aircraft displayed:", active.size);
-
-  } catch (error) {
-    console.error("Aircraft update failed:", error);
-  }
+L.tileLayer(
+"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+{
+attribution:"© OpenStreetMap"
 }
+).addTo(map);
 
-updateAircraft();
-setInterval(updateAircraft, 30000);
-addTo(map);
-</script>
-  <script>
+// CLOUDFLARE API
 const AIRCRAFT_API =
-  "https://YOUR-WORKER-URL.workers.dev/aircraft";
+"PASTE_YOUR_WORKER_URL_HERE/aircraft";
 
-async function loadAircraft() {
-  try {
-    const response = await fetch(AIRCRAFT_API);
-    const data = await response.json();
+// AIRCRAFT MARKERS
+const aircraftLayer = L.layerGroup().addTo(map);
+const aircraft = new Map();
 
-    console.log("SkyScope-Radar aircraft:", data);
+// UPDATE AIRCRAFT
+async function updateAircraft() {
 
-    if (data.states) {
-      console.log("Aircraft detected:", data.states.length);
-    }
-  } catch (error) {
-    console.error("Aircraft connection failed:", error);
-  }
+try {
+
+const response = await fetch(AIRCRAFT_API);
+
+if (!response.ok) {
+throw new Error("API unavailable");
 }
 
-loadAircraft();
-setInterval(loadAircraft, 15000);
-        </script>
+const data = await response.json();
+
+if (!Array.isArray(data.states)) {
+throw new Error("No aircraft data");
+}
+
+const active = new Set();
+
+for (const plane of data.states) {
+
+const id = plane[0];
+const callsign = (plane[1] || "Unknown").trim();
+
+const longitude = plane[5];
+const latitude = plane[6];
+
+if (!id || longitude == null || latitude == null) {
+continue;
+}
+
+active.add(id);
+
+let marker = aircraft.get(id);
+
+if (!marker) {
+
+marker = L.marker(
+[latitude, longitude],
+{
+icon: L.divIcon({
+className: "plane-icon",
+html: '<span style="font-size:22px">✈️</span>',
+iconSize: [30,30],
+iconAnchor: [15,15]
+})
+}
+);
+
+marker.addTo(aircraftLayer);
+aircraft.set(id,marker);
+
+}
+
+marker.setLatLng([latitude,longitude]);
+
+marker.bindPopup(
+"<b>" + callsign.replace(/[&<>"']/g,"") + "</b>" +
+"<br>Latitude: " + latitude.toFixed(3) +
+"<br>Longitude: " + longitude.toFixed(3) +
+"<br>Altitude: " +
+(plane[7] == null ? "Unknown" : Math.round(plane[7]) + " m") +
+"<br>Speed: " +
+(plane[9] == null ? "Unknown" : Math.round(plane[9]) + " m/s")
+);
+
+}
+
+for (const [id,marker] of aircraft) {
+
+if (!active.has(id)) {
+aircraftLayer.removeLayer(marker);
+aircraft.delete(id);
+}
+
+}
+
+document.getElementById("status").textContent =
+"● LIVE | AIRCRAFT DISPLAYED: " + aircraft.size;
+
+} catch(error) {
+
+console.error(error);
+
+document.getElementById("status").textContent =
+"FEED ERROR | CHECK API CONNECTION";
+
+}
+
+}
+
+// START
+updateAircraft();
+setInterval(updateAircraft,30000);
+
+</script>
+
 </body>
 </html>
